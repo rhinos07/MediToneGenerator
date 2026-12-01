@@ -62,3 +62,4 @@ Options: `--minutes`, `--seed`, `--key`, `--mode`, `--movement`, `--density`, `-
 - `index.html` — UI (scenes, singing bowl, presets, settings drawer, export)
 - `engine.js` — sound engine (runs in the browser and in Node)
 - `tools/render.mjs` — command-line renderer
+- `favicon.ico`, `icons/`, `manifest.webmanifest` — site icon (browser tab, home screen) and web app manifest
