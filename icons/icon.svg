@@ -1,38 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <!-- MediTone icon: brass singing bowl with a ripple, warm light on dark forest green -->
+  <!-- MediTone icon: a vermilion seal (白文, the lines are carved out) showing a singing bowl. Generated from Ink.seal(px, 'bowl') in ink.js -->
   <defs>
-    <radialGradient id="bg" cx="0.5" cy="0.42" r="0.75">
-      <stop offset="0" stop-color="#3a3a24"/>
-      <stop offset="0.55" stop-color="#1d2a20"/>
-      <stop offset="1" stop-color="#0f1712"/>
-    </radialGradient>
-    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
-      <stop offset="0" stop-color="#ffd79a" stop-opacity="0.55"/>
-      <stop offset="1" stop-color="#ffd79a" stop-opacity="0"/>
-    </radialGradient>
-    <linearGradient id="body" x1="0" x2="1">
-      <stop offset="0" stop-color="#6b4320"/>
-      <stop offset="0.3" stop-color="#c9973f"/>
-      <stop offset="0.47" stop-color="#f3d496"/>
-      <stop offset="0.65" stop-color="#b9842f"/>
-      <stop offset="1" stop-color="#4e3015"/>
-    </linearGradient>
-    <radialGradient id="inner" cx="0.5" cy="0.4" r="0.7">
-      <stop offset="0" stop-color="#3a2a14"/>
-      <stop offset="0.7" stop-color="#7a5524"/>
-      <stop offset="1" stop-color="#d7a957"/>
-    </radialGradient>
+    <mask id="carve" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">
+      <rect width="512" height="512" fill="#fff"/>
+      <g fill="none" stroke="#000" stroke-width="35.3" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M88.7 224.2L174.3 207.2L254.1 206.7L341.5 210.9L423.0 228.0"/>
+        <path d="M413.4 228.9L403.8 276.5L378.4 326.0L347.0 360.9L300.1 380.8L260.2 385.6L205.6 377.2L164.2 359.1L129.1 321.4L107.8 282.6L101.1 228.2"/>
+        <path d="M306.6 147.6L418.4 88.3"/>
+      </g>
+      <g fill="#000"><circle cx="317.1" cy="472.4" r="6.52" fill-opacity="0.91"/><circle cx="459.3" cy="397.8" r="5.58" fill-opacity="0.56"/><circle cx="357.0" cy="414.5" r="5.75" fill-opacity="0.89"/><circle cx="86.7" cy="128.5" r="2.97" fill-opacity="0.83"/><circle cx="422.7" cy="187.8" r="2.66" fill-opacity="0.85"/><circle cx="138.3" cy="328.8" r="4.92" fill-opacity="0.89"/><circle cx="273.9" cy="63.7" r="2.46" fill-opacity="0.97"/><circle cx="47.3" cy="130.2" r="2.21" fill-opacity="0.92"/><circle cx="137.0" cy="256.5" r="4.06" fill-opacity="0.97"/><circle cx="390.7" cy="381.7" r="3.41" fill-opacity="0.88"/><circle cx="81.5" cy="47.4" r="3.69" fill-opacity="0.82"/><circle cx="252.0" cy="197.7" r="4.85" fill-opacity="0.61"/><circle cx="195.1" cy="257.2" r="5.89" fill-opacity="0.93"/><circle cx="233.4" cy="293.3" r="4.75" fill-opacity="0.64"/><circle cx="150.9" cy="431.6" r="3.02" fill-opacity="0.80"/><circle cx="327.9" cy="135.7" r="5.27" fill-opacity="0.56"/><circle cx="128.1" cy="318.7" r="2.13" fill-opacity="0.82"/><circle cx="444.7" cy="228.8" r="6.08" fill-opacity="0.68"/><circle cx="380.1" cy="52.8" r="4.54" fill-opacity="0.84"/><circle cx="40.4" cy="164.6" r="3.57" fill-opacity="0.56"/><circle cx="344.4" cy="191.0" r="3.75" fill-opacity="0.70"/><circle cx="393.3" cy="157.9" r="2.39" fill-opacity="0.92"/><circle cx="35.0" cy="233.3" r="4.79" fill-opacity="0.63"/><circle cx="336.7" cy="298.7" r="6.48" fill-opacity="0.77"/><circle cx="156.8" cy="245.3" r="6.73" fill-opacity="0.78"/><circle cx="211.8" cy="74.0" r="3.68" fill-opacity="0.64"/><circle cx="161.7" cy="253.0" r="3.10" fill-opacity="0.53"/><circle cx="70.6" cy="172.0" r="4.81" fill-opacity="0.62"/><circle cx="172.9" cy="174.0" r="4.23" fill-opacity="0.80"/><circle cx="136.6" cy="187.1" r="4.93" fill-opacity="0.53"/><circle cx="90.9" cy="43.5" r="1.94" fill-opacity="0.68"/><circle cx="173.6" cy="185.8" r="3.77" fill-opacity="0.86"/><circle cx="170.3" cy="211.8" r="5.25" fill-opacity="0.57"/><circle cx="201.4" cy="303.9" r="3.94" fill-opacity="0.89"/><circle cx="257.2" cy="355.6" r="4.39" fill-opacity="0.57"/><circle cx="170.1" cy="358.9" r="5.43" fill-opacity="0.80"/><circle cx="163.9" cy="198.6" r="5.22" fill-opacity="0.70"/><circle cx="273.1" cy="317.4" r="4.95" fill-opacity="0.73"/><circle cx="146.4" cy="431.0" r="5.54" fill-opacity="0.66"/><circle cx="270.3" cy="360.5" r="5.70" fill-opacity="0.77"/><circle cx="181.5" cy="402.4" r="2.29" fill-opacity="0.74"/><circle cx="192.7" cy="106.4" r="4.72" fill-opacity="0.86"/><circle cx="150.8" cy="103.9" r="3.55" fill-opacity="0.81"/><circle cx="136.6" cy="174.7" r="2.75" fill-opacity="0.70"/><circle cx="78.9" cy="362.6" r="4.55" fill-opacity="0.68"/><circle cx="276.8" cy="152.2" r="5.03" fill-opacity="0.67"/><circle cx="266.2" cy="176.4" r="3.19" fill-opacity="0.66"/><circle cx="440.1" cy="385.4" r="6.63" fill-opacity="0.56"/><circle cx="116.5" cy="242.4" r="2.98" fill-opacity="0.64"/><circle cx="225.6" cy="222.2" r="3.02" fill-opacity="0.97"/><circle cx="171.6" cy="250.2" r="5.82" fill-opacity="0.60"/><circle cx="294.7" cy="303.4" r="5.52" fill-opacity="0.54"/><circle cx="382.7" cy="421.0" r="5.96" fill-opacity="0.72"/><circle cx="365.7" cy="127.5" r="2.45" fill-opacity="0.76"/><circle cx="149.6" cy="268.1" r="5.94" fill-opacity="0.88"/><circle cx="312.7" cy="53.5" r="5.49" fill-opacity="0.81"/><circle cx="374.5" cy="210.2" r="2.80" fill-opacity="0.68"/><circle cx="373.1" cy="97.7" r="5.02" fill-opacity="0.84"/><circle cx="274.1" cy="164.0" r="4.07" fill-opacity="0.83"/><circle cx="413.4" cy="347.5" r="3.89" fill-opacity="0.85"/></g>
+    </mask>
   </defs>
-  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
-  <circle cx="256" cy="236" r="190" fill="url(#glow)"/>
-  <!-- bowl body -->
-  <path d="M96 236 C 102 340, 172 392, 256 392 C 340 392, 410 340, 416 236 Z" fill="url(#body)"/>
-  <!-- rim and inside -->
-  <ellipse cx="256" cy="236" rx="162" ry="46" fill="#e6bd72"/>
-  <ellipse cx="256" cy="236" rx="152" ry="40" fill="url(#inner)"/>
-  <!-- ripples on the water -->
-  <ellipse cx="256" cy="238" rx="92" ry="22" fill="none" stroke="#ffe8b4" stroke-opacity="0.75" stroke-width="7"/>
-  <ellipse cx="256" cy="238" rx="40" ry="9" fill="none" stroke="#ffe8b4" stroke-opacity="0.9" stroke-width="7"/>
-  <!-- highlight -->
-  <path d="M138 270 C 146 322, 180 356, 210 366" stroke="#fff0cd" stroke-opacity="0.55" stroke-width="10" fill="none" stroke-linecap="round"/>
+  <path d="M22.9 21.5L92.1 21.0L161.4 23.7L230.3 19.7L296.0 16.0L363.5 17.3L427.2 19.0L486.4 11.5L494.3 88.6L494.9 152.5L485.4 214.3L486.9 288.5L490.8 361.1L495.5 425.0L484.7 494.6L426.5 491.4L353.0 494.6L290.3 495.4L223.3 497.5L148.4 486.8L79.4 491.8L17.9 498.3L15.7 430.6L17.7 348.3L23.7 284.0L20.7 222.1L13.9 157.8L17.1 95.4Z" fill="#b02e22" mask="url(#carve)"/>
 </svg>
