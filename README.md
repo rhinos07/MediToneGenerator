@@ -28,11 +28,15 @@ Open `index.html` in a browser (or serve the folder, e.g. with GitHub Pages) and
 
 ## Design
 
-The page is a Chinese ink-wash painting on rice paper: black ink in five tones and one vermilion seal, which is the play button. Every mark, from the mountains to the slider tracks, is painted in code with a brush engine (no photos, no image files). The style follows *Chinese Ink Wash* from [Lemo-Opuscar](https://github.com/lemomo-ai/lemo-opuscar).
+The page is a Chinese ink-wash painting on rice paper: black ink in five tones and one vermilion seal, which is the play button. Every mark, from the mountains to the slider tracks, is painted in code with a brush engine (no photos, no image files). *Mountain lake* is plain black ink; *Pine grove* (green ink on a golden wash, low sun) and *Moon night* (indigo and violet, moon, floating lanterns, gold UI) use the same brush in colour. The style follows *Chinese Ink Wash* from [Lemo-Opuscar](https://github.com/lemomo-ai/lemo-opuscar).
 
 ![MediTone, mountain lake](docs/img/ink-lake.jpg)
 
-- **Scenes:** *Mountain lake* (default), *Pine grove*, *Moon night*. A new scene grows inside a spreading drop of ink.
+- **Scenes:** *Mountain lake* (default, the mountains mirror in the lake), *Pine grove*, *Moon night*. A new scene grows inside a spreading drop of ink.
+
+| Pine grove | Moon night |
+|---|---|
+| ![Pine grove](docs/img/ink-grove.jpg) | ![Moon night](docs/img/ink-night.jpg) |
 - **Ink follows the session:** pale and misty while arriving, clearest in stillness, fading into mist while returning.
 - **Bowl:** painted in a few loaded strokes. Ink rings on the water (in the bowl, and on the lake) follow the audio level. Click the bowl to play or pause.
 - **Presets:** *Lake Calm*, *Forest Calm*, *Deep Bowls*, *Water Breath*, *Sleep*. A preset sets mode, character, layer levels and scene. Key and seed stay.

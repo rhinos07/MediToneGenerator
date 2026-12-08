@@ -8,11 +8,11 @@ Status: implemented in `index.html`, `ink.js` and `scenes.js`. The look follows 
 
 ## 1. Goal
 
-The page is an ink painting on warm rice paper: black ink in five tones, and **one** red, the vermilion seal, which is the play button. Most of the page is empty paper (留白): water, sky, mist, silence. The bowl and the controls live in that empty centre.
+The page is an ink painting on warm rice paper: black ink in five tones, and **one** red, the vermilion seal, which is the play button. The *Mountain lake* stays in plain black ink. *Pine grove* and *Moon night* use the same brush and the same layout, but in colour, close to the earlier forest and candle-night scenes (see section 6). Most of the page is empty paper (留白): water, sky, mist, silence. The bowl and the controls live in that empty centre.
 
 ## 2. Design principles
 
-1. **Everything is a brush stroke.** Mountains, pines, reeds, the bowl, the breathing ring, the underlines and the slider tracks are painted with the same brush engine. No vector outlines, no flat fills, no boxes, no glows, no shadows.
+1. **Everything is a brush stroke.** Mountains, pines, reeds, the bowl, the breathing ring, the underlines and the slider tracks are painted with the same brush engine. No vector outlines, no flat fills, no boxes, no shadows. Glows are used only for real light sources in the coloured scenes (sun, moon, lanterns).
 2. **Empty paper is space.** The centre column stays blank. If a view gets busy, remove ink rather than add tone.
 3. **One red.** Vermilion `#b02e22` is used only for the seal (play / pause, app icon). Never a red wash, never red text.
 4. **Slow motion only.** Mist drifts, ink rings spread on the water, the breathing ring is painted stroke by stroke. Nothing moves faster than a breath.
@@ -22,9 +22,9 @@ The page is an ink painting on warm rice paper: black ink in five tones, and **o
 
 | Scene | Picture | Water (ink rings) |
 |---|---|---|
-| **Mountain lake** (default) | Far ranges dissolving into mist, a near range with hemp-fibre texture and moss dots, a cliff with a pine leaning over blank water, reeds | yes |
-| **Pine grove** | Two old pines frame the page, far hills in a wide mist, a low bank with moss dots | no |
-| **Moon night** | A wash over the sky leaves the moon as blank paper (烘云托月); the moon's road on the water is blank between dry streaks; reeds | yes |
+| **Mountain lake** (default) | Far ranges dissolving into mist, a near range with hemp-fibre texture and moss dots, a cliff with a pine leaning over the lake, reeds. Below a dry shore line the mountains are mirrored in the water: pale, foreshortened, broken by thin gaps | yes |
+| **Pine grove** | Green ink on a golden wash. Two old pines frame the page, far hills in a wide golden mist, a low bank with moss dots. A low sun with slow rays; motes of light float up | no |
+| **Moon night** | Indigo ink on a violet wash, with stars. The moon and its shimmering road on the water; three small lanterns float on the lake; reeds | yes |
 
 ![grove](img/ink-grove.jpg)
 
@@ -59,6 +59,16 @@ The layout is unchanged: brand at the top, bowl in the centre, then the seal (pl
 | `--vermilion` | `#b02e22` | the seal only |
 
 The paintings use the five ink tones (焦 .96, 浓 .82, 重 .60, 淡 .34, 清 .16) as opacity multiplied onto the paper; ink shifts from cool grey at low density to warm black at full density. On plain paper every text token has a contrast of at least 4.5:1.
+
+**Scene palettes** (`PAL` in `scenes.js`, compositor in `ink.js`). Each scene sets a wash on the paper (top, horizon, bottom), an ink ramp (thin → full density), a mist colour, lights and a final tint. The mountain lake uses the defaults, so it stays plain ink on rice paper.
+
+| Scene | Paper wash | Ink | Light | UI ink |
+|---|---|---|---|---|
+| Mountain lake | rice paper `#f2ecde` | cool grey → warm black | none | black |
+| Pine grove | pale olive → gold → moss | sage green → deep forest green | low sun with rays (follows the session light), floating motes | deep green `rgb(24,40,24)` |
+| Moon night | indigo → violet → near black | violet → indigo black | moon, its road on the water, lantern flames (brighter when the session is darker, they flicker), stars | gold `rgb(222,190,128)`, text in cream |
+
+At night the bowl, the breathing ring, the ink rings and the brush underlines are painted in gold, like gold paint on indigo paper; the drawer becomes indigo. The seal stays vermilion in every scene. During a scene change the new palette grows with the new painting inside the ink bloom.
 
 ## 7. Typography
 

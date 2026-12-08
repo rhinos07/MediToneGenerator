@@ -407,8 +407,18 @@ uniform vec2 res;
 uniform float grain;           // render pixels per CSS pixel (paper and noise stay anchored to the page)
 uniform float bleed, rim;      // wet-ink bleed radius (render px) and edge pigment accumulation
 uniform vec4 trans;            // ink-bloom transition to picture B: cx, cy, R (render px), on
-uniform float inkK, mist, mistY, time, vig, warm;
-uniform vec3 paperCol;
+uniform float inkK, mist, mistY, time;
+// Palette of picture A [0] and picture B [1]. The defaults reproduce the plain ink-on-rice-paper look.
+uniform vec3 skyT[2], skyM[2], skyB[2];   // paper colour: top, horizon, bottom (a coloured wash on the paper)
+uniform float hz[2];                      // horizon height (0 = top, 1 = bottom)
+uniform vec3 inkLo[2], inkHi[2];          // ink colour at low and at full density
+uniform vec3 warmC[2], mistC[2];          // final tint; colour of the mist
+uniform float warmK[2], vigK[2], mistT[2], raysK[2];
+uniform vec4 spark[2];                    // stars / floating motes: strength, max height, drift (px/s), size (px)
+uniform vec3 sparkC[2];
+uniform vec4 gP[12];                      // 6 lights per palette: x, y, radius (render px), aspect (ry/rx)
+uniform vec4 gC[12];                      // light colour, strength
+uniform float gCore[12];                  // 0 = soft halo only … 1 = bright disc (moon, flame)
 float h21(vec2 p){ p = fract(p*vec2(123.34, 456.21)); p += dot(p, p+45.32); return fract(p.x*p.y); }
 float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
   return mix(mix(h21(i), h21(i+vec2(1,0)), f.x), mix(h21(i+vec2(0,1)), h21(i+vec2(1,1)), f.x), f.y); }
@@ -416,7 +426,7 @@ float fbm(vec2 p){ float a = 0., w = .5; for(int i=0;i<5;i++){ a += w*vn(p); p =
 float fiber(vec2 p, float ang){ float c = cos(ang), s = sin(ang); vec2 q = vec2(c*p.x + s*p.y, -s*p.x + c*p.y);
   return smoothstep(.78, .95, vn(vec2(q.x*.018, q.y*.9))); }
 // Paper: cloud mottling, long fibres, pulp flecks, grain that fades when the page is rendered small
-vec3 paper(vec2 fc){
+vec3 paper(vec2 fc, vec3 paperCol){
   vec2 p = fc / grain;
   float fine = clamp(grain*1.2, 0., 1.);
   float cloud = fbm(p*.0028) - .5, cloud2 = fbm(p*.011 + 3.) - .5;
@@ -449,38 +459,80 @@ float inkD(sampler2D W, sampler2D D, vec2 fc){
   dry *= 1. - tooth * (1. - dry*.5);
   return clamp(1. - (1. - clamp(wet,0.,1.)) * (1. - clamp(dry,0.,1.)), 0., 1.);
 }
-// Ink colour: cool grey at low density → warm black at full density
-vec3 inkCol(float D){ return mix(vec3(.52,.55,.58), vec3(.075,.068,.062), smoothstep(.0, .85, D)); }
+// Colour one picture with its palette: paper wash, ink ramp (default: cool grey → warm black),
+// coloured mist, lights (sun, moon, candles) with rays, stars or motes, vignette, warm tint
+vec3 shade(int k, float D, float mistF, vec2 fc, vec2 p){
+  float y = fc.y / res.y;
+  vec3 sky = y < hz[k] ? mix(skyT[k], skyM[k], smoothstep(0., hz[k], y)) : mix(skyM[k], skyB[k], smoothstep(hz[k], 1., y));
+  vec3 pc = paper(fc, sky);
+  vec3 ic = mix(inkLo[k], inkHi[k], smoothstep(.0, .85, D));
+  vec3 c = pc * mix(vec3(1.), ic, clamp(D*1.05, 0., 1.));
+  if (mistT[k] > 0.) c = mix(c, mistC[k], clamp(mistF * mistT[k], 0., 1.));
+  vec3 lit = vec3(0.);
+  for (int i = 0; i < 6; i++) {
+    vec4 P = gP[k*6 + i], C = gC[k*6 + i];
+    if (C.a <= 0.) continue;
+    vec2 d = fc - P.xy; d.y /= P.w;
+    float r = length(d), R = P.z;
+    float disc = smoothstep(R, R*.86, r);
+    float halo = exp(-r / (R*1.6)) * .55 + exp(-r / (R*6.)) * .25;
+    float g = mix(halo, disc + halo*.35, gCore[k*6 + i]);
+    if (P.w > 1.5) {   // a reflection on water: only below the light's top end, broken into shimmering streaks
+      g *= (.35 + 1.1 * vn(vec2(fc.x/grain*.05, fc.y/grain*.6 - time*.4))) * smoothstep(P.y - R*P.w*1.2, P.y - R*P.w*.5, fc.y);
+    }
+    lit += C.rgb * C.a * g;
+  }
+  if (raysK[k] > 0.) {   // slow rays of light from the first light (the sun)
+    vec2 d = fc - gP[k*6].xy;
+    float a = atan(d.y, d.x), r = length(d) / res.y;
+    vec2 dir = vec2(cos(a + time*.004), sin(a + time*.004));   // periodic in the angle: no seam
+    float ray = smoothstep(.5, .85, vn(dir * 4.5 + 3.)) * smoothstep(.02, .15, r) * exp(-r*1.6);
+    lit += gC[k*6].rgb * ray * raysK[k];
+  }
+  if (spark[k].x > 0.) {   // stars (drift 0) or motes of light floating up
+    vec2 q = p + vec2(0., time * spark[k].z);
+    float S = 46.;
+    vec2 cell = floor(q / S), f = fract(q / S);
+    float h = h21(cell);
+    vec2 pos = vec2(h21(cell + 3.1), h21(cell + 7.7)) * .8 + .1;
+    float dd = length((f - pos) * S) / spark[k].w;
+    float tw = .55 + .45 * sin(time * (.6 + h*1.5) + h*40.);
+    float on = step(.8, h) * smoothstep(spark[k].y, spark[k].y - .12, y);
+    lit += sparkC[k] * spark[k].x * on * tw * exp(-dd*dd) * (1. - clamp(D*1.4, 0., 1.));
+  }
+  c += lit * (1. - D*.65);
+  vec2 uv = gl_FragCoord.xy / res - .5;
+  c *= 1. - vigK[k] * dot(uv*vec2(1.,.9), uv*vec2(1.,.9)) * 1.2;
+  c = mix(c, c * warmC[k], warmK[k]);
+  return c;
+}
 void main(){
   vec2 fc = gl_FragCoord.xy; fc.y = res.y - fc.y;
   vec2 p = fc / grain;
-  vec3 pc = paper(fc);
-  float D = inkD(wA, dA, fc);
-  float band = 0.;
-  if (trans.w > .5) {
-    float DB = inkD(wB, dB, fc);
-    float d = length(fc - trans.xy) / grain, Rr = trans.z / grain;
-    float n = fbm(p*.0028 + 2.)*.7 + fbm(p*.009 + 9.)*.2;
-    float dn = d * (.72 + n);
-    float m = 1. - smoothstep(Rr*.9, Rr, dn);
-    band = exp(-pow((dn - Rr*.95)/(Rr*.05 + 14.), 2.)) * .6 * smoothstep(0., 40., Rr) * (1. - smoothstep(res.x/grain*1.1, res.x/grain*1.5, Rr));
-    D = mix(D, DB, m);
-  }
   // Mist drifts slowly across the feet of the mountains
   float y = fc.y / res.y;
   float mb = smoothstep(mistY - .16, mistY, y) * (1. - smoothstep(mistY + .03, mistY + .22, y));
   float mn = smoothstep(.32, .72, fbm(vec2(p.x*.0022 + time*.006, p.y*.007)));
-  D *= inkK * (1. - clamp(mist * mb * mn, 0., .92));
+  float mistF = clamp(mist * mb * mn, 0., .92);
   // Live ink (rings on the water): a light bleed only
   float F = 0.;
   for (int i = 0; i < 4; i++) F += texture(fx, (fc + PD[i] * grain * 1.2) / res).a;
   F = mix(texture(fx, fc / res).a, F * .25, .5) * inkK;
+  float D = inkD(wA, dA, fc) * inkK * (1. - mistF);
   D = 1. - (1. - D) * (1. - F);
-  vec3 c = pc * mix(vec3(1.), inkCol(D), clamp(D*1.05, 0., 1.));
-  c *= 1. - band * .38;
-  vec2 uv = gl_FragCoord.xy / res - .5;
-  c *= 1. - vig * dot(uv*vec2(1.,.9), uv*vec2(1.,.9)) * 1.2;
-  c = mix(c, c * vec3(1.02, .99, .94), warm);
+  vec3 c = shade(0, D, mistF, fc, p);
+  if (trans.w > .5) {
+    // the new picture grows inside a spreading drop of ink, with its own palette
+    float DB = inkD(wB, dB, fc) * inkK * (1. - mistF);
+    DB = 1. - (1. - DB) * (1. - F);
+    float d = length(fc - trans.xy) / grain, Rr = trans.z / grain;
+    float n = fbm(p*.0028 + 2.)*.7 + fbm(p*.009 + 9.)*.2;
+    float dn = d * (.72 + n);
+    float m = 1. - smoothstep(Rr*.9, Rr, dn);
+    float band = exp(-pow((dn - Rr*.95)/(Rr*.05 + 14.), 2.)) * .6 * smoothstep(0., 40., Rr) * (1. - smoothstep(res.x/grain*1.1, res.x/grain*1.5, Rr));
+    c = mix(c, shade(1, DB, mistF, fc, p), m);
+    c *= 1. - band * .38;
+  }
   o = vec4(clamp(c, 0., 1.), 1.);
 }`;
 
@@ -518,13 +570,36 @@ void main(){
         gl.uniform1f(u('bleed'), o.bleed ?? 3); gl.uniform1f(u('rim'), o.rim ?? .8);
         const tr = o.trans || [0, 0, 0, 0]; gl.uniform4f(u('trans'), tr[0], tr[1], tr[2], tr[3]);
         gl.uniform1f(u('inkK'), o.inkK ?? 1); gl.uniform1f(u('mist'), o.mist ?? 0); gl.uniform1f(u('mistY'), o.mistY ?? .6);
-        gl.uniform1f(u('time'), o.time ?? 0); gl.uniform1f(u('vig'), o.vig ?? .18); gl.uniform1f(u('warm'), o.warm ?? .45);
-        const pc = o.paperCol || PAPER; gl.uniform3f(u('paperCol'), pc[0], pc[1], pc[2]);
+        gl.uniform1f(u('time'), o.time ?? 0);
+        // palettes of picture A and B; lights in render px
+        const A = palette(o.pal || o), B = palette(o.palB || o.pal || o);
+        const v3 = k => [...A[k], ...B[k]], v1 = k => [A[k], B[k]];
+        for (const k of ['skyT', 'skyM', 'skyB', 'inkLo', 'inkHi', 'warmC', 'mistC', 'sparkC']) gl.uniform3fv(u(k + '[0]'), v3(k));
+        for (const [k, n] of [['hz', 'hz'], ['warm', 'warmK'], ['vig', 'vigK'], ['mistTint', 'mistT'], ['rays', 'raysK']]) gl.uniform1fv(u(n + '[0]'), [A[k], B[k]]);
+        gl.uniform4fv(u('spark[0]'), v3('spark'));
+        const gp = [], gc = [], gk = [];
+        for (const P of [A, B]) for (let i = 0; i < 6; i++) {
+          const l = P.lights[i];
+          if (l) { gp.push(l.x, l.y, l.r, l.asp || 1); gc.push(l.col[0], l.col[1], l.col[2], l.str); gk.push(l.core || 0); }
+          else { gp.push(0, 0, 1, 1); gc.push(0, 0, 0, 0); gk.push(0); }
+        }
+        gl.uniform4fv(u('gP[0]'), gp); gl.uniform4fv(u('gC[0]'), gc); gl.uniform1fv(u('gCore[0]'), gk);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
       },
     };
   }
   const PAPER = [242 / 255, 236 / 255, 222 / 255];   // #F2ECDE
+  // Full palette with defaults: plain ink on rice paper (the mountain lake look)
+  function palette(o) {
+    const pc = o.paperCol || PAPER;
+    return {
+      skyT: o.skyT || pc, skyM: o.skyM || pc, skyB: o.skyB || pc, hz: o.hz ?? .6,
+      inkLo: o.inkLo || [.52, .55, .58], inkHi: o.inkHi || [.075, .068, .062],
+      warm: o.warm ?? .45, warmC: o.warmC || [1.02, .99, .94], vig: o.vig ?? .18,
+      mistC: o.mistC || pc, mistTint: o.mistTint || 0, rays: o.rays || 0,
+      spark: o.spark || [0, 0, 0, 1], sparkC: o.sparkC || [1, 1, 1], lights: o.lights || [],
+    };
+  }
 
   /* ── Vermilion seal (白文: the lines are carved out and print paper-white) ── */
   // glyph: 'play' | 'pause' | 'bowl'. Returns a canvas of size px.
@@ -567,7 +642,7 @@ void main(){
   }
 
   global.Ink = {
-    clamp, lerp, mulberry, vnoise, TONE, VERM, INK_RGB, PAPER,
+    clamp, lerp, mulberry, vnoise, TONE, VERM, INK_RGB, PAPER, palette,
     mk, draw, blot, mass, ridgeFn, mountain, cun, cliff, pine, reed, ripple,
     layerSet, compose2D, makeComp, seal,
   };

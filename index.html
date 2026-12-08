@@ -21,16 +21,24 @@
        Ink only, in tones from clear to burnt; one vermilion, for the seal (the play button). */
     :root {
       --paper:      #f2ecde;
-      --ink:        rgb(27,23,19);
-      --text:       rgba(27,23,19,0.90);
-      --text-soft:  rgba(27,23,19,0.74);
-      --text-faint: rgba(27,23,19,0.66);
-      --ink-clear:  rgba(27,23,19,0.16);
-      --line:       rgba(27,23,19,0.30);
+      --ink:        rgb(var(--ink-rgb));
+      --text:       rgba(var(--ink-rgb),0.90);
+      --text-soft:  rgba(var(--ink-rgb),0.74);
+      --text-faint: rgba(var(--ink-rgb),0.66);
+      --ink-clear:  rgba(var(--ink-rgb),0.16);
+      --line:       rgba(var(--ink-rgb),0.30);
       --vermilion:  #b02e22;
+      --ink-rgb:    27,23,19;
+      --paper-rgb:  242,236,222;
       /* painted marks, set by JS from the brush engine (InkScenes.uiMarks) */
       --mark-under: none; --mark-thin: none; --mark-edge: none; --mark-wash: none; --paper-tile: none;
     }
+    /* The pine grove is painted in green ink on a golden wash; the moon night in indigo,
+       with the words and brush marks in gold (like gold paint on indigo paper). The lake keeps plain ink. */
+    :root[data-scene="grove"] { --paper: #f1e8cf; --paper-rgb: 241,232,207; --ink-rgb: 22,36,22; }
+    :root[data-scene="night"] { --paper: #17182f; --paper-rgb: 23,24,47; --ink-rgb: 238,228,204; }
+    :root[data-scene="night"] .inscription { color: rgba(222,190,128,0.85); }
+    :root[data-scene="night"] .backdrop.open { background: rgba(5,5,15,0.4); }
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     html, body { min-height: 100%; }
     body {
@@ -57,7 +65,7 @@
     .inscription {
       position: fixed; top: 1.6rem; right: 1.7rem; z-index: 1; pointer-events: none;
       writing-mode: vertical-rl; font-family: 'Ma Shan Zheng', serif; font-size: 1.7rem; letter-spacing: 0.22em;
-      color: rgba(27,23,19,0.78);
+      color: rgba(var(--ink-rgb),0.78);
     }
 
     /* ── Singing bowl (hero) ── */
@@ -92,7 +100,7 @@
     .diag { display: grid; grid-template-columns: auto 1fr; gap: 0.2rem 0.8rem; font-size: 0.92rem; margin: 0.8rem 0; }
     .diag dt { color: var(--text-faint); }
     .diag dd { color: var(--text); font-variant-numeric: lining-nums tabular-nums; text-align: right; }
-    .diag dd.warn { font-weight: 500; color: var(--ink); text-decoration: underline wavy rgba(27,23,19,0.55); text-underline-offset: 3px; }
+    .diag dd.warn { font-weight: 500; color: var(--ink); text-decoration: underline wavy rgba(var(--ink-rgb),0.55); text-underline-offset: 3px; }
 
     /* ── Transport: the play button is the vermilion seal ── */
     .transport { display: flex; flex-direction: column; align-items: center; gap: 0.55rem; }
@@ -131,7 +139,7 @@
       background: var(--mark-under) center bottom / 70% 5px no-repeat;
     }
     .drawer-btn:hover { color: var(--ink); }
-    .backdrop { position: fixed; inset: 0; z-index: 4; background: rgba(27,23,19,0.12); opacity: 0; pointer-events: none; transition: opacity .4s; }
+    .backdrop { position: fixed; inset: 0; z-index: 4; background: rgba(var(--ink-rgb),0.12); opacity: 0; pointer-events: none; transition: opacity .4s; }
     .backdrop.open { opacity: 1; pointer-events: auto; }
     .drawer {
       position: fixed; z-index: 5; right: 0; top: 0; bottom: 0; width: min(420px, 100vw);
@@ -171,14 +179,14 @@
     input[type=range] {
       -webkit-appearance: none; appearance: none; width: 100%; height: 14px; outline: none; cursor: pointer; background: none;
       background:
-        linear-gradient(to right, transparent var(--v,50%), rgba(242,236,222,0.82) var(--v,50%)),
+        linear-gradient(to right, transparent var(--v,50%), rgba(var(--paper-rgb),0.82) var(--v,50%)),
         var(--mark-thin) center / 100% 5px no-repeat;
     }
     input[type=range]::-webkit-slider-thumb {
       -webkit-appearance: none; width: 14px; height: 13px; border: 0; cursor: grab;
-      border-radius: 46% 54% 50% 50% / 55% 48% 52% 45%; background: rgba(27,23,19,0.9);
+      border-radius: 46% 54% 50% 50% / 55% 48% 52% 45%; background: rgba(var(--ink-rgb),0.9);
     }
-    input[type=range]::-moz-range-thumb { width: 13px; height: 12px; border: 0; cursor: grab; border-radius: 46% 54% 50% 50% / 55% 48% 52% 45%; background: rgba(27,23,19,0.9); }
+    input[type=range]::-moz-range-thumb { width: 13px; height: 12px; border: 0; cursor: grab; border-radius: 46% 54% 50% 50% / 55% 48% 52% 45%; background: rgba(var(--ink-rgb),0.9); }
     input[type=range]::-moz-range-track { background: transparent; }
     .beat-row { display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; margin-top: -0.2rem; }
     .beat-row .field { width: auto; }
@@ -755,6 +763,7 @@
   /* ── Ink paintings: scene, bowl, ink rings, painted UI marks (ink.js, scenes.js) ── */
   const SCENES = { lake: 1, grove: 1, night: 1 };
   const marks = InkScenes.uiMarks();
+  const enso = InkScenes.createEnso($('ringCanvas'));
   (function applyMarks() {
     const root = document.documentElement.style, url = u => `url("${u}")`;
     root.setProperty('--mark-under', url(marks.under));
@@ -768,6 +777,23 @@
   InkScenes.paintBowl($('bowlCanvas'));
   const ripples = InkScenes.createBowlRipples($('rippleCanvas'), REDUCED_MOTION);
   const scene = InkScenes.createSceneRenderer($('scene'), { scale: RENDER_SCALE, reduced: REDUCED_MOTION });
+  // Each scene has its own ink colour for the UI: black (lake), deep green (grove), gold (night)
+  const THEME = {
+    lake:  { ink: null,          meta: '#f2ecde' },
+    grove: { ink: '24,40,24',    meta: '#f1e8cf' },
+    night: { ink: '222,190,128', meta: '#17182f' },
+  };
+  const themeMarks = {};
+  function applyTheme(n) {
+    const T = THEME[n] || THEME.lake, root = document.documentElement, url = u => `url("${u}")`;
+    root.dataset.scene = n;
+    const m = T.ink ? (themeMarks[n] ||= InkScenes.uiMarks(T.ink, 'strokes')) : marks;
+    for (const k of ['under', 'thin', 'edge', 'wash']) root.style.setProperty('--mark-' + k, url(m[k]));
+    InkScenes.paintBowl($('bowlCanvas'), T.ink || undefined);
+    ripples.setColor(T.ink || undefined);
+    enso.setColor(T.ink || undefined);
+    document.querySelector('meta[name="theme-color"]').content = T.meta;
+  }
   // Scene-picker thumbnails are painted the first time the drawer opens
   let thumbsDone = false;
   function paintThumbs() {
@@ -781,7 +807,6 @@
      Clock = AudioContext time, so visuals and chimes stay in sync.
      Chimes are scheduled ahead in tick() and still sound when the tab is hidden. */
   const guide = (function () {
-    const enso = InkScenes.createEnso($('ringCanvas'));
     const halo = document.querySelector('.halo'), bowl = $('bowlCanvas'), cue = $('cue');
     let t0 = 0, running = false, nextChime = 0, chimes = [], lastStep = -1;
 
@@ -1004,7 +1029,7 @@
       updateTransport(info);
       readLevel();
       ripples(now, level, S.playing);
-      if (S.cfg.scene !== shown) { scene.set(S.cfg.scene, shown !== null); shown = S.cfg.scene; }
+      if (S.cfg.scene !== shown) { scene.set(S.cfg.scene, shown !== null); applyTheme(S.cfg.scene); shown = S.cfg.scene; }
       guide.frame();
       light += (targetLight(info.p) - light) * 0.01;   // smooth, slow change of light
       // limit scene redraws; eco mode and reduced motion redraw only every 2 s
