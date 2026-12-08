@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>MediTone — Generative Meditation Music</title>
-  <meta name="theme-color" content="#0f1712">
+  <meta name="theme-color" content="#f2ecde">
   <!-- Icons: relative paths, so they also work under the GitHub Pages sub-path -->
   <link rel="icon" href="favicon.ico" sizes="48x48">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
@@ -12,34 +12,37 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest">
   <script src="engine.js"></script>
+  <script src="ink.js"></script>
+  <script src="scenes.js"></script>
   <style>
-    @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;1,400&family=Inter:wght@300;400;500&display=swap');
+    @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,300;1,400&family=Cormorant+SC:wght@500&family=Ma+Shan+Zheng&display=swap');
 
-    /* ── Design tokens (see docs/design-concept.md) ── */
+    /* ── Design tokens: ink wash on rice paper (see docs/design-concept.md) ──
+       Ink only, in tones from clear to burnt; one vermilion, for the seal (the play button). */
     :root {
-      --forest-deep: #0f1712;
-      --forest:      #1d2a20;
-      --sage:        #9fae8a;
-      --brass:       #c9973f;
-      --brass-light: #e8c27a;
-      --bronze:      #8a5a2b;
-      --candle:      #f6e7c8;
-      --sunlight:    #ffd79a;
-      --lavender:    #a990c9;
-      --text:        rgba(246,231,200,0.92);
-      --text-soft:   rgba(246,231,200,0.68);
-      --text-faint:  rgba(246,231,200,0.46);
-        --glass-line:  rgba(232,194,122,0.18);
+      --paper:      #f2ecde;
+      --ink:        rgb(27,23,19);
+      --text:       rgba(27,23,19,0.90);
+      --text-soft:  rgba(27,23,19,0.74);
+      --text-faint: rgba(27,23,19,0.66);
+      --ink-clear:  rgba(27,23,19,0.16);
+      --line:       rgba(27,23,19,0.30);
+      --vermilion:  #b02e22;
+      /* painted marks, set by JS from the brush engine (InkScenes.uiMarks) */
+      --mark-under: none; --mark-thin: none; --mark-edge: none; --mark-wash: none; --paper-tile: none;
     }
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     html, body { min-height: 100%; }
     body {
-      font-family: 'Inter', system-ui, sans-serif; color: var(--text);
-      background: var(--forest-deep); overflow-x: hidden; -webkit-user-select: none; user-select: none;
+      font-family: 'Cormorant Garamond', Georgia, serif; color: var(--text);
+      background: var(--paper); overflow-x: hidden; -webkit-user-select: none; user-select: none;
     }
-    button, select, input { font: inherit; }
-    :focus-visible { outline: 2px solid var(--brass-light); outline-offset: 3px; }
+    button, select, input { font: inherit; color: inherit; }
+    :focus-visible { outline: 1.5px solid var(--ink); outline-offset: 3px; }
     #scene { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; }
+    .sc { font-family: 'Cormorant SC', 'Cormorant Garamond', serif; font-weight: 500; }
+    /* the brush underline that marks what is chosen */
+    .marked { background: var(--mark-under) center bottom / 100% 6px no-repeat; }
 
     .stage {
       position: relative; z-index: 1; min-height: 100vh;
@@ -47,168 +50,166 @@
       gap: 1.3rem; padding: 2rem 1rem 6.5rem;
     }
 
-    /* Brand */
+    /* Brand, and a title inscription written in a column of the empty paper */
     .brand { text-align: center; }
-    .brand h1 {
-      font-family: 'Cormorant Garamond', serif; font-weight: 300; font-size: 2.8rem; letter-spacing: 0.06em;
-      color: var(--candle); text-shadow: 0 0 30px rgba(255,215,154,0.35), 0 2px 10px rgba(0,0,0,0.4);
+    .brand h1 { font-weight: 300; font-size: 3rem; letter-spacing: 0.08em; color: var(--ink); line-height: 1.1; }
+    .brand p { font-family: 'Cormorant SC', serif; font-weight: 500; font-size: 0.86rem; letter-spacing: 0.3em; color: var(--text-soft); }
+    .inscription {
+      position: fixed; top: 1.6rem; right: 1.7rem; z-index: 1; pointer-events: none;
+      writing-mode: vertical-rl; font-family: 'Ma Shan Zheng', serif; font-size: 1.7rem; letter-spacing: 0.22em;
+      color: rgba(27,23,19,0.78);
     }
-    .brand p { font-size: 0.66rem; letter-spacing: 0.38em; text-transform: uppercase; color: var(--text-faint); }
 
     /* ── Singing bowl (hero) ── */
     .bowl-wrap { position: relative; width: 300px; height: 262px; cursor: pointer; margin-bottom: 24px; }
-    .bowl-wrap svg, #rippleCanvas { position: absolute; left: 0; top: 16px; }
+    .bowl-wrap canvas { position: absolute; left: 0; top: 16px; width: 300px; height: 230px; }
     .halo {
-      position: absolute; left: 20px; top: -4px; width: 260px; height: 260px; border-radius: 50%;
-      background: radial-gradient(circle, rgba(255,215,154,0.30) 0%, rgba(255,215,154,0.08) 40%, transparent 70%);
-      transform: scale(0.92); opacity: 0.45; transition: opacity 2s;
+      position: absolute; left: 20px; top: -4px; width: 260px; height: 260px;
+      background: var(--mark-wash) center / contain no-repeat;
+      transform: scale(0.92); opacity: 0; transition: opacity 2s;
     }
     .playing .halo { animation: breathe 9s ease-in-out infinite; }
     @keyframes breathe {
-      0%,100% { transform: scale(0.92); opacity: 0.55; }
-      45%,55% { transform: scale(1.12); opacity: 1; }
+      0%,100% { transform: scale(0.92); opacity: 0.18; }
+      45%,55% { transform: scale(1.1); opacity: 0.3; }
     }
     .cue {
-      position: absolute; bottom: -30px; width: 100%; text-align: center;
-      font-family: 'Cormorant Garamond', serif; font-style: italic; font-size: 1.15rem;
-      color: var(--candle); text-shadow: 0 1px 8px rgba(0,0,0,0.65); opacity: 0.75;
+      position: absolute; bottom: -32px; width: 100%; text-align: center;
+      font-style: italic; font-size: 1.3rem; color: var(--text); opacity: 0.8;
     }
     .playing .cue { animation: cue 9s ease-in-out infinite; }
-    @keyframes cue { 0%,100% { opacity: 0.35; } 45%,55% { opacity: 0.95; } }
+    @keyframes cue { 0%,100% { opacity: 0.4; } 45%,55% { opacity: 0.95; } }
 
-    /* Breathing guide: halo, bowl and cue are driven by JS (see breathGuide) */
+    /* Breathing guide: halo, bowl, ring and cue are driven by JS (see breathGuide) */
     .guided .halo, .guided .cue { animation: none; }
-    .guided .cue { opacity: 0.95; font-size: 1.3rem; letter-spacing: 0.04em; transition: opacity .6s; }
+    .guided .cue { opacity: 0.95; font-size: 1.45rem; letter-spacing: 0.03em; transition: opacity .6s; }
     .guided .cue.fade { opacity: 0; }
-    #bowlSvg { transform-origin: 150px 150px; }
-    .guide-ring { position: absolute; left: 0; top: 0; pointer-events: none; opacity: 0; transition: opacity 1.5s; overflow: visible; }
-    .guided .guide-ring { opacity: 1; }
-    .guide-ring circle { fill: none; }
-    .guide-ring .track { stroke: rgba(246,231,200,0.10); stroke-width: 1; }
-    .guide-ring .prog  { stroke: var(--brass-light); stroke-width: 1.6; stroke-linecap: round; filter: drop-shadow(0 0 4px rgba(232,194,122,0.6)); }
-    .check { display: flex; align-items: center; gap: 0.6rem; font-size: 0.82rem; color: var(--text); margin-top: 0.8rem; cursor: pointer; }
-    .check input { accent-color: var(--brass); width: 16px; height: 16px; }
-    .diag { display: grid; grid-template-columns: auto 1fr; gap: 0.25rem 0.8rem; font-size: 0.72rem; margin: 0.8rem 0; }
+    #bowlCanvas { transform-origin: 150px 134px; }
+    .bowl-wrap canvas.guide-ring { top: 0; height: 262px; pointer-events: none; opacity: 0; transition: opacity 1.5s; }
+    .guided .bowl-wrap canvas.guide-ring { opacity: 1; }
+    .check { display: flex; align-items: center; gap: 0.6rem; font-size: 1rem; color: var(--text); margin-top: 0.8rem; cursor: pointer; }
+    .check input { accent-color: var(--ink); width: 15px; height: 15px; }
+    .diag { display: grid; grid-template-columns: auto 1fr; gap: 0.2rem 0.8rem; font-size: 0.92rem; margin: 0.8rem 0; }
     .diag dt { color: var(--text-faint); }
-    .diag dd { color: var(--text); font-variant-numeric: tabular-nums; text-align: right; }
-    .diag dd.warn { color: #f0a070; }
+    .diag dd { color: var(--text); font-variant-numeric: lining-nums tabular-nums; text-align: right; }
+    .diag dd.warn { font-weight: 500; color: var(--ink); text-decoration: underline wavy rgba(27,23,19,0.55); text-underline-offset: 3px; }
 
-    /* ── Transport ── */
-    .transport { display: flex; flex-direction: column; align-items: center; gap: 0.6rem; }
+    /* ── Transport: the play button is the vermilion seal ── */
+    .transport { display: flex; flex-direction: column; align-items: center; gap: 0.55rem; }
     .play {
-      width: 72px; height: 72px; border-radius: 50%; border: 1px solid rgba(232,194,122,0.55); cursor: pointer;
-      color: #2a1c0c; display: grid; place-items: center;
-      background: radial-gradient(circle at 35% 30%, #f3d496 0%, var(--brass) 45%, var(--bronze) 100%);
-      box-shadow: 0 0 0 6px rgba(232,194,122,0.08), 0 8px 30px rgba(201,151,63,0.35), inset 0 -4px 10px rgba(0,0,0,0.25);
-      transition: transform .25s cubic-bezier(.34,1.56,.64,1);
+      width: 74px; height: 74px; border: 0; padding: 0; background: none; cursor: pointer;
+      transition: transform .3s cubic-bezier(.34,1.56,.64,1);
     }
-    .play:hover { transform: scale(1.06); }
-    .play:active { transform: scale(0.96); }
-    .play svg { width: 26px; height: 26px; }
-    #iconPlay { margin-left: 4px; }
+    .play img { display: block; width: 100%; height: 100%; }
+    .play:hover { transform: rotate(-3deg) scale(1.04); }
+    .play:active { transform: scale(0.95); }
     .hidden { display: none !important; }
-    .status { font-size: 0.68rem; letter-spacing: 0.26em; text-transform: uppercase; color: var(--text-soft); text-shadow: 0 1px 6px rgba(0,0,0,0.6); }
-    .time { font-variant-numeric: tabular-nums; font-size: 0.8rem; letter-spacing: 0.12em; color: var(--text-soft); min-height: 1em; text-shadow: 0 1px 6px rgba(0,0,0,0.6); }
-    .progress { width: 220px; height: 2px; border-radius: 2px; background: rgba(246,231,200,0.14); overflow: hidden; }
-    .progress i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--brass), var(--sunlight)); transition: width 1s linear; }
-    .phases { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.4rem 1.1rem;
-      font-size: 0.6rem; letter-spacing: 0.22em; text-transform: uppercase; color: var(--text-faint); text-shadow: 0 1px 6px rgba(0,0,0,0.6); }
-    .phases span { transition: color 1.5s; }
-    .phases span.on { color: var(--brass-light); }
+    .status { font-family: 'Cormorant SC', serif; font-weight: 500; font-size: 0.86rem; letter-spacing: 0.22em; color: var(--text-soft); }
+    .time { font-variant-numeric: lining-nums tabular-nums; font-size: 1.05rem; letter-spacing: 0.1em; color: var(--text-soft); min-height: 1.2em; }
+    .progress { position: relative; width: 220px; height: 8px; }
+    .progress::before { content: ''; position: absolute; inset: 0; background: var(--mark-thin) left center / 220px 6px no-repeat; opacity: 0.2; }
+    .progress i { position: absolute; left: 0; top: 0; display: block; height: 100%; width: 0; background: var(--mark-thin) left center / 220px 6px no-repeat; transition: width 1s linear; }
+    .phases { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.3rem 1.2rem;
+      font-family: 'Cormorant SC', serif; font-weight: 500; font-size: 0.8rem; letter-spacing: 0.18em; color: var(--text-faint); }
+    .phases span { padding-bottom: 5px; transition: color 1.5s; }
+    .phases span.on { color: var(--ink); background: var(--mark-under) center bottom / 100% 5px no-repeat; }
 
-    /* ── Presets ── */
-    .presets { display: flex; gap: 0.5rem; flex-wrap: wrap; justify-content: center; max-width: 520px; }
+    /* ── Presets: words on the paper, the chosen one underlined with a brush stroke ── */
+    .presets { display: flex; gap: 0.2rem 0.9rem; flex-wrap: wrap; justify-content: center; max-width: 560px; }
     .chip {
-      font-size: 0.72rem; letter-spacing: 0.08em; padding: 0.45rem 0.95rem; border-radius: 999px; cursor: pointer;
-      color: var(--text-soft); background: rgba(20,24,18,0.72); border: 1px solid var(--glass-line);
-      transition: background .3s, color .3s;
+      font-style: italic; font-size: 1.08rem; padding: 0.25rem 0.35rem 0.45rem; cursor: pointer;
+      color: var(--text-soft); background: none; border: 0; transition: color .3s;
     }
-    .chip:hover { color: var(--text); background: rgba(40,44,30,0.6); }
-    .chip[aria-pressed="true"] { color: #2a1c0c; background: var(--brass-light); border-color: var(--brass-light); }
+    .chip:hover { color: var(--ink); }
+    .chip[aria-pressed="true"] { color: var(--ink); background: var(--mark-under) center bottom / 100% 6px no-repeat; }
 
-    /* ── Settings drawer ── */
+    /* ── Settings drawer: a sheet of paper with a dry brush edge ── */
     .drawer-btn {
-      position: fixed; left: 50%; bottom: 1.2rem; transform: translateX(-50%); z-index: 3;
-      font-size: 0.68rem; letter-spacing: 0.26em; text-transform: uppercase; color: var(--text-soft);
-      padding: 0.6rem 1.3rem; border-radius: 999px; cursor: pointer;
-      background: rgba(20,24,18,0.75); border: 1px solid var(--glass-line);
+      position: fixed; left: 50%; bottom: 1.1rem; transform: translateX(-50%); z-index: 3;
+      font-family: 'Cormorant SC', serif; font-weight: 500; font-size: 0.92rem; letter-spacing: 0.26em; color: var(--text-soft);
+      padding: 0.4rem 0.9rem 0.65rem; cursor: pointer; border: 0;
+      background: var(--mark-under) center bottom / 70% 5px no-repeat;
     }
-    .backdrop { position: fixed; inset: 0; z-index: 4; background: rgba(0,0,0,0.25); opacity: 0; pointer-events: none; transition: opacity .4s; }
+    .drawer-btn:hover { color: var(--ink); }
+    .backdrop { position: fixed; inset: 0; z-index: 4; background: rgba(27,23,19,0.12); opacity: 0; pointer-events: none; transition: opacity .4s; }
     .backdrop.open { opacity: 1; pointer-events: auto; }
     .drawer {
-      position: fixed; z-index: 5; right: 0; top: 0; bottom: 0; width: min(400px, 100vw);
-      background: rgba(16,20,15,0.95); border-left: 1px solid var(--glass-line);
-      padding: 1.6rem 1.5rem 2rem; overflow-y: auto; visibility: hidden;
+      position: fixed; z-index: 5; right: 0; top: 0; bottom: 0; width: min(420px, 100vw);
+      background: var(--paper-tile), var(--paper);
+      padding: 1.6rem 1.6rem 2rem 1.9rem; overflow-y: auto; visibility: hidden;
       transform: translateX(105%); transition: transform .5s cubic-bezier(.2,.8,.2,1), visibility 0s .5s;
     }
+    .drawer::before { content: ''; position: fixed; left: -4px; top: 0; bottom: 0; width: 18px; background: var(--mark-edge) center / 18px 100% no-repeat; pointer-events: none; }
     .drawer.open { transform: translateX(0); visibility: visible; transition: transform .5s cubic-bezier(.2,.8,.2,1); }
     .drawer h2 {
-      font-family: 'Cormorant Garamond', serif; font-weight: 400; font-size: 1.5rem; color: var(--candle);
+      font-weight: 300; font-size: 1.9rem; color: var(--ink);
       display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.2rem;
     }
-    .drawer h2 button { background: none; border: 0; color: var(--text-faint); font-size: 1.5rem; line-height: 1; cursor: pointer; padding: 0 0.3rem; }
-    .group { margin-bottom: 1.6rem; }
+    .drawer h2 button { background: none; border: 0; color: var(--text-soft); font-size: 1.7rem; line-height: 1; cursor: pointer; padding: 0 0.3rem; }
+    .group { margin-bottom: 1.7rem; }
     .group-title {
-      font-size: 0.62rem; letter-spacing: 0.3em; text-transform: uppercase; color: var(--brass-light);
-      margin-bottom: 0.8rem; display: flex; align-items: center; gap: 0.6rem;
+      font-family: 'Cormorant SC', serif; font-weight: 500; font-size: 0.95rem; letter-spacing: 0.2em; color: var(--ink);
+      margin-bottom: 0.8rem; display: flex; align-items: center; gap: 0.7rem;
     }
-    .group-title::after { content: ''; flex: 1; height: 1px; background: var(--glass-line); }
-    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0.7rem; }
-    .lbl { display: block; font-size: 0.6rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-faint); margin-bottom: 0.3rem; }
+    .group-title::after { content: ''; flex: 1; height: 6px; background: var(--mark-thin) left center / 100% 4px no-repeat; opacity: 0.4; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0.8rem; }
+    .lbl { display: block; font-family: 'Cormorant SC', serif; font-weight: 500; font-size: 0.8rem; letter-spacing: 0.1em; color: var(--text-faint); margin-bottom: 0.15rem; }
     .field {
-      width: 100%; font-size: 0.82rem; color: var(--text); padding: 0.45rem 0.6rem; border-radius: 0.7rem;
-      background: rgba(246,231,200,0.05); border: 1px solid var(--glass-line); outline: none;
+      width: 100%; font-size: 1.05rem; color: var(--text); padding: 0.25rem 0.1rem; border-radius: 0;
+      background: transparent; border: 0; border-bottom: 1px solid var(--line); outline: none;
     }
-    .field:focus { border-color: rgba(232,194,122,0.5); }
-    .field option { background: var(--forest); }
+    .field:focus { border-bottom-color: var(--ink); }
+    .field option { background: var(--paper); color: var(--ink); }
     .seed { display: flex; gap: 0.4rem; }
-    .icon-btn {
-      flex: none; width: 2.1rem; border-radius: 0.7rem; cursor: pointer; color: var(--candle);
-      background: rgba(201,151,63,0.16); border: 1px solid rgba(232,194,122,0.35);
-    }
-    .hint { font-size: 0.64rem; color: var(--text-faint); margin-top: 0.6rem; line-height: 1.5; }
-    .row { margin-bottom: 0.95rem; }
-    .row-head { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; margin-bottom: 0.4rem; }
-    .row-head b { font-weight: 400; font-size: 0.86rem; color: var(--text); display: flex; align-items: center; gap: 0.5rem; }
-    .row-head b i { width: 7px; height: 7px; border-radius: 50%; background: var(--c); box-shadow: 0 0 6px var(--c); }
-    .row-head small { font-size: 0.6rem; color: var(--text-faint); letter-spacing: 0.06em; text-align: right; }
+    .icon-btn { flex: none; width: 2rem; cursor: pointer; color: var(--ink); background: none; border: 0; font-size: 1.25rem; }
+    .hint { font-style: italic; font-size: 0.95rem; color: var(--text-faint); margin-top: 0.55rem; line-height: 1.4; }
+    .row { margin-bottom: 0.9rem; }
+    .row-head { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; margin-bottom: 0.25rem; }
+    .row-head b { font-weight: 400; font-size: 1.08rem; color: var(--text); }
+    .row-head small { font-style: italic; font-size: 0.88rem; color: var(--text-faint); text-align: right; }
+    /* Sliders: a brush line, inked up to the value; the thumb is an ink dot */
     input[type=range] {
-      -webkit-appearance: none; appearance: none; width: 100%; height: 3px; border-radius: 3px; outline: none; cursor: pointer;
-      background: linear-gradient(to right, var(--c) var(--v,50%), rgba(246,231,200,0.12) var(--v,50%));
+      -webkit-appearance: none; appearance: none; width: 100%; height: 14px; outline: none; cursor: pointer; background: none;
+      background:
+        linear-gradient(to right, transparent var(--v,50%), rgba(242,236,222,0.82) var(--v,50%)),
+        var(--mark-thin) center / 100% 5px no-repeat;
     }
     input[type=range]::-webkit-slider-thumb {
-      -webkit-appearance: none; width: 15px; height: 15px; border-radius: 50%; border: 2px solid var(--forest-deep);
-      background: radial-gradient(circle at 35% 30%, #f6dca6, var(--brass)); box-shadow: 0 0 8px rgba(232,194,122,0.6); cursor: grab;
+      -webkit-appearance: none; width: 14px; height: 13px; border: 0; cursor: grab;
+      border-radius: 46% 54% 50% 50% / 55% 48% 52% 45%; background: rgba(27,23,19,0.9);
     }
-    input[type=range]::-moz-range-thumb { width: 13px; height: 13px; border-radius: 50%; background: var(--brass); border: 2px solid var(--forest-deep); cursor: grab; }
+    input[type=range]::-moz-range-thumb { width: 13px; height: 12px; border: 0; cursor: grab; border-radius: 46% 54% 50% 50% / 55% 48% 52% 45%; background: rgba(27,23,19,0.9); }
+    input[type=range]::-moz-range-track { background: transparent; }
     .beat-row { display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; margin-top: -0.2rem; }
     .beat-row .field { width: auto; }
     .btn {
-      font-size: 0.72rem; letter-spacing: 0.16em; text-transform: uppercase; cursor: pointer;
-      padding: 0.6rem 1rem; border-radius: 0.8rem; color: var(--candle); width: 100%;
-      background: rgba(201,151,63,0.16); border: 1px solid rgba(232,194,122,0.35);
+      font-family: 'Cormorant SC', serif; font-weight: 500; font-size: 0.95rem; letter-spacing: 0.16em; cursor: pointer;
+      padding: 0.45rem 1rem 0.7rem; color: var(--ink); width: 100%; border: 0;
+      background: var(--mark-under) center bottom / 46% 5px no-repeat; transition: background-size .4s;
     }
-    .btn:hover { background: rgba(201,151,63,0.26); }
+    .btn:hover { background-size: 70% 6px; }
     .btn:disabled { opacity: 0.45; cursor: wait; }
-    .scene-pick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; }
+    .scene-pick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.7rem; }
     .scene-pick button {
-      height: 58px; border-radius: 0.7rem; border: 1px solid var(--glass-line); cursor: pointer; text-align: left;
-      font-size: 0.58rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--candle);
-      display: flex; align-items: flex-end; padding: 0.35rem 0.45rem; text-shadow: 0 1px 4px rgba(0,0,0,0.7);
+      border: 0; background: none; cursor: pointer; text-align: center; padding: 0;
+      font-family: 'Cormorant SC', serif; font-weight: 500; font-size: 0.8rem; letter-spacing: 0.08em; color: var(--text-soft);
     }
-    .scene-pick button[aria-pressed="true"] { outline: 2px solid var(--brass-light); outline-offset: 2px; }
-    .sc-lake  { background: linear-gradient(180deg, #3d5a73 0%, #f3cf8f 48%, #ffe2a8 50%, #1e3640 100%); }
-    .sc-grove { background: linear-gradient(160deg, #f4c27a 0%, #6b6a3c 45%, #1d2a20 100%); }
-    .sc-night { background: linear-gradient(160deg, #3b2f5c 0%, #1a1730 55%, #0b0a14 100%); }
-    .foot { font-size: 0.64rem; color: var(--text-faint); text-align: center; line-height: 1.6; margin-top: 1rem; }
+    .scene-pick .thumb { display: block; height: 62px; margin-bottom: 0.3rem; background: var(--paper) center / cover no-repeat; box-shadow: inset 0 0 0 1px var(--ink-clear); }
+    .scene-pick .name { display: inline-block; padding-bottom: 5px; }
+    .scene-pick button[aria-pressed="true"] { color: var(--ink); }
+    .scene-pick button[aria-pressed="true"] .name { background: var(--mark-under) center bottom / 100% 5px no-repeat; }
+    .foot { font-style: italic; font-size: 0.92rem; color: var(--text-faint); text-align: center; line-height: 1.5; margin-top: 1rem; }
 
     @media (max-height: 720px) {
       .stage { gap: 0.9rem; padding-top: 1.2rem; }
-      .brand h1 { font-size: 2.2rem; }
+      .brand h1 { font-size: 2.4rem; }
+    }
+    @media (max-width: 560px) {
+      .inscription { font-size: 1.25rem; top: 1rem; right: 0.8rem; }
     }
     @media (prefers-reduced-motion: reduce) {
       .playing .halo, .playing .cue { animation: none; }
-      .playing .halo { opacity: 0.8; transform: none; }
+      .playing .halo { opacity: 0.16; transform: none; }
       .guided .cue { transition: none; }
       .drawer, .drawer.open { transition: none; }
     }
@@ -224,54 +225,20 @@
       <p>Generative meditation sound</p>
     </header>
 
-    <!-- Singing bowl: ripples on the water surface follow the audio. Click = play / pause. -->
+    <!-- Singing bowl, painted in ink: ink rings on the water follow the audio. Click = play / pause. -->
     <div class="bowl-wrap" id="bowl" title="Play / Pause">
       <div class="halo"></div>
-      <svg class="guide-ring" width="300" height="262" viewBox="0 0 300 262" aria-hidden="true">
-        <circle class="track" cx="150" cy="126" r="124"/>
-        <circle class="prog" id="ringProg" cx="150" cy="126" r="124" transform="rotate(-90 150 126)"/>
-      </svg>
-      <svg id="bowlSvg" width="300" height="230" viewBox="0 0 300 230" aria-hidden="true">
-        <defs>
-          <linearGradient id="bowlBody" x1="0" x2="1">
-            <stop offset="0" stop-color="#6b4320"/>
-            <stop offset="0.28" stop-color="#c9973f"/>
-            <stop offset="0.45" stop-color="#f3d496"/>
-            <stop offset="0.62" stop-color="#b9842f"/>
-            <stop offset="1" stop-color="#4e3015"/>
-          </linearGradient>
-          <radialGradient id="bowlInner" cx="0.5" cy="0.4" r="0.7">
-            <stop offset="0" stop-color="#3a2a14"/>
-            <stop offset="0.7" stop-color="#7a5524"/>
-            <stop offset="1" stop-color="#d7a957"/>
-          </radialGradient>
-          <radialGradient id="cushion" cx="0.5" cy="0.3" r="0.7">
-            <stop offset="0" stop-color="#7b3b2a"/>
-            <stop offset="1" stop-color="#3a1a12"/>
-          </radialGradient>
-        </defs>
-        <ellipse cx="150" cy="208" rx="120" ry="14" fill="rgba(0,0,0,0.45)"/>
-        <ellipse cx="150" cy="190" rx="98" ry="22" fill="url(#cushion)"/>
-        <path d="M46 92 C 50 160, 95 192, 150 192 C 205 192, 250 160, 254 92 Z" fill="url(#bowlBody)"/>
-        <path d="M58 122 C 90 140, 210 140, 242 122" stroke="rgba(60,35,10,0.45)" stroke-width="1.2" fill="none"/>
-        <path d="M62 130 C 95 147, 205 147, 238 130" stroke="rgba(255,225,160,0.25)" stroke-width="0.8" fill="none"/>
-        <ellipse cx="150" cy="92" rx="106" ry="30" fill="#e6bd72"/>
-        <ellipse cx="150" cy="92" rx="104" ry="28" fill="url(#bowlInner)"/>
-        <path d="M84 110 C 88 150, 110 172, 128 178" stroke="rgba(255,240,205,0.5)" stroke-width="3" fill="none" stroke-linecap="round"/>
-        <g transform="rotate(-28 232 60)">
-          <rect x="200" y="54" width="92" height="11" rx="5.5" fill="#8a5a2b"/>
-          <rect x="200" y="54" width="34" height="11" rx="5.5" fill="#5b3a1d"/>
-          <rect x="270" y="55" width="22" height="9" rx="4.5" fill="rgba(255,230,180,0.25)"/>
-        </g>
-      </svg>
-      <canvas id="rippleCanvas" width="300" height="230" aria-hidden="true"></canvas>
+      <canvas class="guide-ring" id="ringCanvas" aria-hidden="true"></canvas>
+      <canvas id="bowlCanvas" aria-hidden="true"></canvas>
+      <canvas id="rippleCanvas" aria-hidden="true"></canvas>
       <div class="cue" id="cue" aria-live="polite">tap the bowl to begin</div>
     </div>
 
     <div class="transport">
+      <!-- The play button is the vermilion seal: the only red on the page -->
       <button class="play" id="playBtn" aria-label="Play">
-        <svg id="iconPlay" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
-        <svg id="iconPause" class="hidden" viewBox="0 0 24 24" fill="currentColor"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+        <img id="iconPlay" alt="">
+        <img id="iconPause" class="hidden" alt="">
       </button>
       <div class="status" id="statusText" aria-live="polite">Ready</div>
       <div class="time" id="timeText"></div>
@@ -285,7 +252,9 @@
     <nav class="presets" id="presets" aria-label="Presets"></nav>
   </main>
 
-  <button class="drawer-btn" id="drawerBtn" aria-controls="drawer" aria-expanded="false">⚙ Settings</button>
+  <div class="inscription" lang="zh" aria-hidden="true">静水流深</div>
+
+  <button class="drawer-btn" id="drawerBtn" aria-controls="drawer" aria-expanded="false">Settings</button>
   <div class="backdrop" id="backdrop"></div>
 
   <aside class="drawer" id="drawer" aria-label="Settings">
@@ -294,11 +263,11 @@
     <section class="group">
       <div class="group-title">Scene</div>
       <div class="scene-pick" id="scenePick">
-        <button class="sc-lake"  data-scene="lake">Mountain lake</button>
-        <button class="sc-grove" data-scene="grove">Forest grove</button>
-        <button class="sc-night" data-scene="night">Candle night</button>
+        <button data-scene="lake"><span class="thumb"></span><span class="name">Mountain lake</span></button>
+        <button data-scene="grove"><span class="thumb"></span><span class="name">Pine grove</span></button>
+        <button data-scene="night"><span class="thumb"></span><span class="name">Moon night</span></button>
       </div>
-      <p class="hint">The light follows the session: dawn while arriving, brightest in stillness, dusk at the end.</p>
+      <p class="hint">The ink follows the session: pale and misty while arriving, clearest in stillness, fading into mist at the end.</p>
       <label class="check"><input type="checkbox" id="chkEco"> Eco mode · still scene, less CPU and battery</label>
     </section>
 
@@ -399,21 +368,21 @@
   const ECO_INTERVAL = 2000;     // eco mode / reduced motion: redraw every 2 s
   const REDUCED_MOTION = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  // Display order, colours and UI labels of the sound layers ("ocean" is shown as "Water")
+  // Display order and UI labels of the sound layers ("ocean" is shown as "Water")
   const LAYER_UI = [
-    ['bowl',     '#c9973f', 'Singing bowls', 'Struck · rubbed'],
-    ['drone',    '#8a5a2b', 'Drone',         'Root · fifth'],
-    ['pad',      '#9fae8a', 'Pad',           'Voice-led · halo'],
-    ['flute',    '#d7c49e', 'Flutes',        'Bansuri · shakuhachi'],
-    ['handpan',  '#7fa39a', 'Handpan',       'Modal synthesis'],
-    ['tanpura',  '#b0766a', 'Tanpura',       'Jawari drone'],
-    ['ocean',    '#6f8f9a', 'Water',         'Irregular swells'],
-    ['binaural', '#a990c9', 'Binaural',      'Headphones'],
+    ['bowl',     'Singing bowls', 'Struck · rubbed'],
+    ['drone',    'Drone',         'Root · fifth'],
+    ['pad',      'Pad',           'Voice-led · halo'],
+    ['flute',    'Flutes',        'Bansuri · shakuhachi'],
+    ['handpan',  'Handpan',       'Modal synthesis'],
+    ['tanpura',  'Tanpura',       'Jawari drone'],
+    ['ocean',    'Water',         'Irregular swells'],
+    ['binaural', 'Binaural',      'Headphones'],
   ];
   const CHARACTER = [
-    { key: 'movement', label: 'Movement', sub: 'How often pad voices shift · 0 = static', color: '#e8c27a' },
-    { key: 'density',  label: 'Density',  sub: 'How often melodies appear',               color: '#9fae8a' },
-    { key: 'reverb',   label: 'Space',    sub: 'Hall reverb amount',                      color: '#a990c9' },
+    { key: 'movement', label: 'Movement', sub: 'How often pad voices shift · 0 = static' },
+    { key: 'density',  label: 'Density',  sub: 'How often melodies appear' },
+    { key: 'reverb',   label: 'Space',    sub: 'Hall reverb amount' },
   ];
   // Presets set mode, character, layer levels and scene in one step. Key and seed stay.
   const PRESETS = {
@@ -485,12 +454,11 @@
 
   /* ── Build controls ────────────────────────────── */
   const sliders = {};
-  function sliderRow(container, { id, label, sub, color, min, max, step, value }) {
+  function sliderRow(container, { id, label, sub, min, max, step, value }) {
     const row = document.createElement('div');
     row.className = 'row';
-    row.style.setProperty('--c', color);
     row.innerHTML = `
-      <div class="row-head"><b><i></i><label for="${id}">${label}</label></b><small>${sub}</small></div>
+      <div class="row-head"><b><label for="${id}">${label}</label></b><small>${sub}</small></div>
       <input id="${id}" type="range" min="${min}" max="${max}" step="${step}" value="${value}">`;
     container.appendChild(row);
     const el = row.querySelector('input');
@@ -507,15 +475,15 @@
 
     for (const c of CHARACTER) {
       const el = sliders['ch-' + c.key] = sliderRow($('charRows'), { id: 'ch-' + c.key, label: c.label, sub: c.sub,
-        color: c.color, min: 0, max: 1, step: 0.01, value: S.cfg[c.key] });
+        min: 0, max: 1, step: 0.01, value: S.cfg[c.key] });
       el.addEventListener('input', () => {
         S.cfg[c.key] = parseFloat(el.value);
         if (S.engine) S.engine.setParam(c.key, S.cfg[c.key]);
         markCustom();
       });
     }
-    for (const [key, color, label, sub] of LAYER_UI) {
-      const el = sliders['mx-' + key] = sliderRow($('mixRows'), { id: 'mx-' + key, label, sub, color,
+    for (const [key, label, sub] of LAYER_UI) {
+      const el = sliders['mx-' + key] = sliderRow($('mixRows'), { id: 'mx-' + key, label, sub,
         min: MUTE, max: 0, step: 0.5, value: S.cfg.levels[key] });
       el.title = 'Far left = off';
       el.addEventListener('input', () => {
@@ -557,6 +525,7 @@
 
     // Drawer
     const openDrawer = open => {
+      if (open) paintThumbs();
       $('drawer').classList.toggle('open', open);
       $('backdrop').classList.toggle('open', open);
       $('drawerBtn').setAttribute('aria-expanded', String(open));
@@ -783,232 +752,38 @@
     level.slow += (level.amp - level.slow) * 0.02;
   }
 
-  /* ── Ripples on the water inside the bowl ──────── */
-  const ripples = (function () {
-    const cv = $('rippleCanvas'), g = cv.getContext('2d');
-    const CX = 150, CY = 92, RX = 104, RY = 28;
-    const rings = [];
-    let nextIdle = 0, cooldown = 0;
-    function spawn(strength) { rings.push({ r: 0.08, s: strength }); }
-    return function draw(now) {
-      g.clearRect(0, 0, cv.width, cv.height);
-      g.save();
-      g.beginPath(); g.ellipse(CX, CY, RX, RY, 0, 0, Math.PI * 2); g.clip();
-      // light on the water: brighter with louder sound
-      const sheen = g.createRadialGradient(CX - 15, CY - 6, 0, CX, CY, RX);
-      sheen.addColorStop(0, `rgba(255,226,168,${0.25 + level.slow * 0.5})`);
-      sheen.addColorStop(1, 'rgba(42,28,12,0)');
-      g.fillStyle = sheen; g.fillRect(0, 0, cv.width, cv.height);
-      if (!REDUCED_MOTION) {
-        if (S.playing) {
-          cooldown -= 1;
-          // a sudden rise in level (bowl strike, new phrase) sends a strong ring
-          if (level.amp > level.slow * 1.5 + 0.06 && cooldown <= 0) { spawn(Math.min(1, 0.4 + level.amp)); cooldown = 40; }
-          else if (Math.random() < 0.004 + level.slow * 0.03) spawn(0.25 + level.slow * 0.6);
-        } else if (now > nextIdle) { spawn(0.25); nextIdle = now + 4000; }
-        for (let i = rings.length - 1; i >= 0; i--) {
-          const k = rings[i];
-          k.r += 0.0035 + k.s * 0.003;
-          const a = k.s * (1 - k.r / 1.3);
-          if (a <= 0) { rings.splice(i, 1); continue; }
-          g.beginPath(); g.ellipse(CX, CY, RX * k.r, RY * k.r, 0, 0, Math.PI * 2);
-          g.strokeStyle = `rgba(255,232,180,${(a * 0.8).toFixed(3)})`;
-          g.lineWidth = 0.6 + k.s * 1.4;
-          g.stroke();
-        }
-      }
-      g.restore();
-    };
+  /* ── Ink paintings: scene, bowl, ink rings, painted UI marks (ink.js, scenes.js) ── */
+  const SCENES = { lake: 1, grove: 1, night: 1 };
+  const marks = InkScenes.uiMarks();
+  (function applyMarks() {
+    const root = document.documentElement.style, url = u => `url("${u}")`;
+    root.setProperty('--mark-under', url(marks.under));
+    root.setProperty('--mark-thin', url(marks.thin));
+    root.setProperty('--mark-edge', url(marks.edge));
+    root.setProperty('--mark-wash', url(marks.wash));
+    root.setProperty('--paper-tile', url(marks.paper));
+    $('iconPlay').src = marks.sealPlay;
+    $('iconPause').src = marks.sealPause;
   })();
-
-  /* ── Procedural scenes (no photos) ─────────────── */
-  const SCENES = { lake: null, grove: null, night: null }; // filled below
-  const sceneRenderer = (function () {
-    const c = $('scene'), g = c.getContext('2d');
-    let W, H, trees = [], motes = [], ridges = [], stars = [];
-    const rnd = (a, b) => a + Math.random() * (b - a);
-
-    function build() {
-      W = innerWidth; H = innerHeight;
-      // Render at half resolution: 4x fewer pixels to fill, the soft scene looks the same when scaled up
-      c.width = Math.ceil(W * RENDER_SCALE); c.height = Math.ceil(H * RENDER_SCALE);
-      g.setTransform(RENDER_SCALE, 0, 0, RENDER_SCALE, 0, 0);
-      trees = [];
-      [[0.45, 'rgba(120,120,70,0.35)', 14, 6, 14], [0.7, 'rgba(55,65,40,0.65)', 9, 12, 26], [1, 'rgba(20,28,20,0.92)', 6, 22, 46]]
-        .forEach(([depth, col, n, wMin, wMax]) => {
-          for (let i = 0; i < n; i++) trees.push({ x: rnd(-0.05, 1.05) * W, w: rnd(wMin, wMax) * depth, col, lean: rnd(-0.03, 0.03) });
-        });
-      ridges = [
-        { amp: 0.26, col: '#8c8fa0', snow: 0.55, pts: ridge(9) },
-        { amp: 0.17, col: '#4d4a46', snow: 0.25, pts: ridge(7) },
-        { amp: 0.08, col: '#2b2a24', snow: 0,    pts: ridge(11) },
-      ];
-      motes = Array.from({ length: 70 }, () => ({ x: rnd(0, W), y: rnd(0, H * 0.8), r: rnd(0.6, 2.4), s: rnd(0.05, 0.25), p: rnd(0, 6.28) }));
-      stars = Array.from({ length: 160 }, () => ({ x: rnd(0, W), y: rnd(0, H * 0.6), r: rnd(0.3, 1.2), p: rnd(0, 6.28) }));
-    }
-    function ridge(n) { // jagged peaks with a valley in the middle where the sun rises
-      return Array.from({ length: n + 1 }, (_, i) => {
-        const x = i / n, valley = 1 - 0.75 * Math.exp(-Math.pow((x - 0.5) / 0.13, 2));
-        return [x, valley * rnd(0.45, 1)];
-      });
-    }
-
-    function candle(x, y, s, t, i, L) {
-      const f = REDUCED_MOTION ? 1 : 1 + 0.15 * Math.sin(t * 7 + i * 3) + 0.08 * Math.sin(t * 13 + i);
-      const gl = g.createRadialGradient(x, y - 30 * s, 0, x, y - 30 * s, 80 * s * f);
-      gl.addColorStop(0, `rgba(255,190,110,${0.45 + 0.25 * (1 - L)})`); gl.addColorStop(1, 'rgba(255,190,110,0)');
-      g.fillStyle = gl; g.fillRect(x - 100 * s, y - 120 * s, 200 * s, 200 * s);
-      const wax = g.createLinearGradient(x - 12 * s, 0, x + 12 * s, 0);
-      wax.addColorStop(0, '#c9b089'); wax.addColorStop(0.4, '#fbeed2'); wax.addColorStop(1, '#a88e66');
-      g.fillStyle = wax; g.fillRect(x - 12 * s, y - 22 * s, 24 * s, 34 * s);
-      g.fillStyle = '#fff6dc'; g.beginPath(); g.ellipse(x, y - 30 * s, 3 * s, 7 * s * f, 0, 0, 6.28); g.fill();
-    }
-    function motesLayer(t, col) {
-      motes.forEach(m => {
-        if (!REDUCED_MOTION) {
-          m.y -= m.s; m.x += Math.sin(t * 0.4 + m.p) * 0.15;
-          if (m.y < -5) { m.y = H * 0.8; m.x = rnd(0, W); }
-        }
-        g.fillStyle = `rgba(${col},${0.25 + 0.35 * (0.5 + 0.5 * Math.sin(t * 1.3 + m.p))})`;
-        g.beginPath(); g.arc(m.x, m.y, m.r, 0, 6.28); g.fill();
-      });
-    }
-    function shimmer(horizon, sunX, t, col, a) {
-      for (let y = horizon + 3; y < H; y += 5) {
-        const k = (y - horizon) / (H - horizon);
-        const w = (40 + k * 160) * (0.6 + 0.4 * Math.sin(y * 0.3 + t * 1.2));
-        g.fillStyle = `rgba(${col},${a * (1 - k)})`;
-        g.fillRect(sunX - w / 2 + Math.sin(y * 0.1 + t) * 8, y, w, 1.5);
-      }
-    }
-    // Darkness + vignette: less light = darker scene; vignette keeps the UI readable
-    function finish(L, vig) {
-      g.fillStyle = `rgba(8,10,16,${((1 - L) * 0.65).toFixed(3)})`; g.fillRect(0, 0, W, H);
-      const v = g.createRadialGradient(W / 2, H * 0.45, Math.min(W, H) * 0.2, W / 2, H * 0.45, Math.max(W, H) * 0.75);
-      v.addColorStop(0, 'rgba(10,14,10,0.12)'); v.addColorStop(1, `rgba(10,14,10,${vig})`);
-      g.fillStyle = v; g.fillRect(0, 0, W, H);
-    }
-
-    /* Mountain lake at sunrise: the sun climbs out of the valley as the light rises */
-    function lakeUpper(horizon, sunX, sunY, L) {
-      const sky = g.createLinearGradient(0, 0, 0, horizon);
-      sky.addColorStop(0, '#3d5a73'); sky.addColorStop(0.55, '#a9b7b8'); sky.addColorStop(0.85, '#f3cf8f'); sky.addColorStop(1, '#ffe2a8');
-      g.fillStyle = sky; g.fillRect(0, 0, W, horizon);
-      const sun = g.createRadialGradient(sunX, sunY, 0, sunX, sunY, H * 0.55);
-      sun.addColorStop(0, `rgba(255,248,225,${0.4 + 0.6 * L})`); sun.addColorStop(0.06, `rgba(255,225,160,${0.85 * L})`);
-      sun.addColorStop(0.35, `rgba(255,200,120,${0.18 * L})`); sun.addColorStop(1, 'rgba(255,200,120,0)');
-      g.fillStyle = sun; g.fillRect(0, 0, W, horizon);
-      ridges.forEach(r => {
-        const pts = r.pts.map(([x, h]) => [x * W, horizon - h * r.amp * H]);
-        g.fillStyle = r.col; g.beginPath(); g.moveTo(0, horizon);
-        pts.forEach(([x, y]) => g.lineTo(x, y)); g.lineTo(W, horizon); g.fill();
-        if (r.snow) {
-          g.save(); g.clip();
-          const sn = g.createLinearGradient(0, horizon - r.amp * H, 0, horizon - r.amp * H * (1 - r.snow));
-          sn.addColorStop(0, `rgba(255,244,225,${0.5 + 0.4 * L})`); sn.addColorStop(1, 'rgba(255,244,225,0)');
-          g.fillStyle = sn; g.fillRect(0, 0, W, horizon); g.restore();
-        }
-        g.strokeStyle = `rgba(255,215,154,${0.35 * L})`; g.lineWidth = 1.2; g.beginPath();
-        pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke();
-      });
-      const hz = g.createLinearGradient(0, horizon - H * 0.12, 0, horizon);
-      hz.addColorStop(0, 'rgba(255,225,170,0)'); hz.addColorStop(1, `rgba(255,225,170,${0.45 * L})`);
-      g.fillStyle = hz; g.fillRect(0, horizon - H * 0.12, W, H * 0.12);
-    }
-    SCENES.lake = function (t, L) {
-      const horizon = H * 0.5, sunX = W * 0.5, sunY = horizon + 10 - L * H * 0.12;
-      lakeUpper(horizon, sunX, sunY, L);
-      // mirror reflection: the upper half again, flipped, tinted like water
-      g.save(); g.beginPath(); g.rect(0, horizon, W, H - horizon); g.clip();
-      g.translate(0, 2 * horizon); g.scale(1, -1); lakeUpper(horizon, sunX, sunY, L); g.restore();
-      const tint = g.createLinearGradient(0, horizon, 0, H);
-      tint.addColorStop(0, 'rgba(30,50,60,0.25)'); tint.addColorStop(1, 'rgba(12,22,28,0.75)');
-      g.fillStyle = tint; g.fillRect(0, horizon, W, H - horizon);
-      shimmer(horizon, sunX, t, '255,236,190', 0.35 * L);
-      const ledge = () => { g.beginPath(); g.moveTo(0, H * 0.9);
-        g.quadraticCurveTo(W * 0.25, H * 0.83, W * 0.5, H * 0.86); g.quadraticCurveTo(W * 0.75, H * 0.89, W, H * 0.84); };
-      const st = g.createLinearGradient(0, H * 0.84, 0, H);
-      st.addColorStop(0, '#6d6457'); st.addColorStop(1, '#1d1a16');
-      g.fillStyle = st; ledge(); g.lineTo(W, H); g.lineTo(0, H); g.fill();
-      g.strokeStyle = `rgba(255,220,160,${0.35 * L})`; g.lineWidth = 1.5; ledge(); g.stroke();
-      motesLayer(t, '255,240,210');
-      finish(L, 0.55);
-    };
-
-    /* Forest grove at golden hour */
-    SCENES.grove = function (t, L) {
-      const horizon = H * 0.66, sunX = W * 0.72, sunY = H * (0.38 - 0.1 * L);
-      const sky = g.createLinearGradient(0, 0, 0, horizon);
-      sky.addColorStop(0, '#5e6a46'); sky.addColorStop(0.45, '#c79a5a'); sky.addColorStop(1, '#f2c983');
-      g.fillStyle = sky; g.fillRect(0, 0, W, horizon);
-      const sun = g.createRadialGradient(sunX, sunY, 0, sunX, sunY, H * 0.7);
-      sun.addColorStop(0, `rgba(255,240,200,${0.4 + 0.55 * L})`); sun.addColorStop(0.12, `rgba(255,215,154,${0.6 * L})`); sun.addColorStop(1, 'rgba(255,215,154,0)');
-      g.fillStyle = sun; g.fillRect(0, 0, W, H);
-      trees.forEach(tr => {
-        g.fillStyle = tr.col; g.beginPath();
-        g.moveTo(tr.x - tr.w / 2, horizon + 4); g.lineTo(tr.x - tr.w / 2 + tr.lean * H, -10);
-        g.lineTo(tr.x + tr.w / 2 + tr.lean * H, -10); g.lineTo(tr.x + tr.w / 2, horizon + 4); g.fill();
-      });
-      const top = g.createLinearGradient(0, 0, 0, H * 0.35);
-      top.addColorStop(0, 'rgba(15,23,18,0.85)'); top.addColorStop(1, 'rgba(15,23,18,0)');
-      g.fillStyle = top; g.fillRect(0, 0, W, H * 0.35);
-      g.save(); g.globalCompositeOperation = 'screen';
-      for (let i = 0; i < 6; i++) {
-        const a = -2.2 + i * 0.16 + Math.sin(t * 0.05 + i) * 0.02;
-        g.fillStyle = `rgba(255,225,170,${(0.05 + 0.03 * Math.sin(t * 0.3 + i * 2)) * L})`;
-        g.beginPath(); g.moveTo(sunX, sunY);
-        g.lineTo(sunX + Math.cos(a) * W * 1.5, sunY - Math.sin(a) * H * 1.5);
-        g.lineTo(sunX + Math.cos(a + 0.05) * W * 1.5, sunY - Math.sin(a + 0.05) * H * 1.5); g.fill();
-      }
-      g.restore();
-      const wat = g.createLinearGradient(0, horizon - 20, 0, H);
-      wat.addColorStop(0, 'rgba(107,90,53,0)'); wat.addColorStop(0.08, '#6b5a35'); wat.addColorStop(0.3, '#2b2a1c'); wat.addColorStop(1, '#0f1410');
-      g.fillStyle = wat; g.fillRect(0, horizon - 20, W, H - horizon + 20);
-      shimmer(horizon, sunX, t, '255,220,160', 0.22 * L);
-      g.fillStyle = 'rgba(10,14,10,0.9)';
-      g.beginPath(); g.moveTo(0, H * 0.82);
-      g.quadraticCurveTo(W * 0.3, H * 0.76, W * 0.55, H * 0.8); g.quadraticCurveTo(W * 0.8, H * 0.84, W, H * 0.79);
-      g.lineTo(W, H); g.lineTo(0, H); g.fill();
-      candle(W * 0.12, H * 0.84, 1, t, 0, L); candle(W * 0.17, H * 0.86, 0.8, t, 1, L); candle(W * 0.88, H * 0.85, 0.9, t, 2, L);
-      motesLayer(t, '255,230,170');
-      finish(L, 0.7);
-    };
-
-    /* Candle night: light = soft moon glow, candles get stronger when it is darker */
-    SCENES.night = function (t, L) {
-      const sky = g.createLinearGradient(0, 0, 0, H);
-      sky.addColorStop(0, '#120f22'); sky.addColorStop(0.6, '#241a33'); sky.addColorStop(1, '#0b0a12');
-      g.fillStyle = sky; g.fillRect(0, 0, W, H);
-      const moon = g.createRadialGradient(W * 0.78, H * 0.18, 0, W * 0.78, H * 0.18, H * 0.4);
-      moon.addColorStop(0, `rgba(220,210,255,${0.25 * L})`); moon.addColorStop(1, 'rgba(220,210,255,0)');
-      g.fillStyle = moon; g.fillRect(0, 0, W, H);
-      stars.forEach(s => {
-        g.fillStyle = `rgba(240,230,255,${0.15 + 0.4 * (0.5 + 0.5 * Math.sin(t * 0.8 + s.p))})`;
-        g.beginPath(); g.arc(s.x, s.y, s.r, 0, 6.28); g.fill();
-      });
-      const ground = g.createLinearGradient(0, H * 0.74, 0, H * 0.84);
-      ground.addColorStop(0, 'rgba(13,11,16,0)'); ground.addColorStop(1, '#0d0b10');
-      g.fillStyle = ground; g.fillRect(0, H * 0.74, W, H * 0.26);
-      [[0.08, 0.86, 1.1], [0.14, 0.88, 0.8], [0.2, 0.85, 0.65], [0.8, 0.86, 0.75], [0.87, 0.88, 1.15], [0.93, 0.85, 0.7]]
-        .forEach(([x, y, s], i) => candle(W * x, H * y, s, t, i, L));
-      motesLayer(t, '255,200,140');
-      finish(0.6 + 0.4 * L, 0.6);
-    };
-
-    addEventListener('resize', build);
-    build();
-    return (t, L) => SCENES[S.cfg.scene](t, L);
-  })();
+  InkScenes.paintBowl($('bowlCanvas'));
+  const ripples = InkScenes.createBowlRipples($('rippleCanvas'), REDUCED_MOTION);
+  const scene = InkScenes.createSceneRenderer($('scene'), { scale: RENDER_SCALE, reduced: REDUCED_MOTION });
+  // Scene-picker thumbnails are painted the first time the drawer opens
+  let thumbsDone = false;
+  function paintThumbs() {
+    if (thumbsDone) return;
+    thumbsDone = true;
+    document.querySelectorAll('#scenePick button').forEach(b =>
+      { b.querySelector('.thumb').style.backgroundImage = `url("${scene.thumb(b.dataset.scene, 120, 62)}")`; });
+  }
 
   /* ── Breathing guide ───────────────────────────────
      Clock = AudioContext time, so visuals and chimes stay in sync.
      Chimes are scheduled ahead in tick() and still sound when the tab is hidden. */
   const guide = (function () {
-    const CIRC = 2 * Math.PI * 124;
-    const ring = $('ringProg'), halo = document.querySelector('.halo'), bowl = $('bowlSvg'), cue = $('cue');
+    const enso = InkScenes.createEnso($('ringCanvas'));
+    const halo = document.querySelector('.halo'), bowl = $('bowlCanvas'), cue = $('cue');
     let t0 = 0, running = false, nextChime = 0, chimes = [], lastStep = -1;
-    ring.style.strokeDasharray = CIRC.toFixed(1);
-    ring.style.strokeDashoffset = CIRC.toFixed(1);
 
     const pattern = () => BREATH[S.cfg.breath];
     const cycleLen = pat => pat.reduce((a, s) => a + s[1], 0);
@@ -1065,7 +840,7 @@
 
     function reset() {
       halo.style.transform = ''; halo.style.opacity = ''; bowl.style.transform = '';
-      ring.style.strokeDashoffset = CIRC.toFixed(1);
+      enso.clear();
       cue.classList.remove('fade');
       $('stage').classList.remove('guided');
       lastStep = -1;
@@ -1100,8 +875,8 @@
           halo.style.transform = `scale(${(0.88 + 0.28 * full).toFixed(4)})`;
           bowl.style.transform = `scale(${(1 + 0.035 * full).toFixed(4)})`;
         }
-        halo.style.opacity = (0.4 + 0.6 * full).toFixed(3);
-        ring.style.strokeDashoffset = (CIRC * (1 - st.x)).toFixed(1);
+        halo.style.opacity = (0.1 + 0.2 * full).toFixed(3);
+        enso.frame(st.i, st.kind, st.x);
         if (st.i !== lastStep) {
           lastStep = st.i;
           cue.textContent = BREATH_TEXT[st.kind];
@@ -1222,20 +997,21 @@
 
   /* ── Main animation loop ───────────────────────── */
   (function loop() {
-    let light = targetLight(null), lastScene = 0;
+    let light = targetLight(null), lastScene = 0, shown = null;
     function frame(now) {
       requestAnimationFrame(frame);
       const info = sessionInfo();
       updateTransport(info);
       readLevel();
-      ripples(now);
+      ripples(now, level, S.playing);
+      if (S.cfg.scene !== shown) { scene.set(S.cfg.scene, shown !== null); shown = S.cfg.scene; }
       guide.frame();
       light += (targetLight(info.p) - light) * 0.01;   // smooth, slow change of light
       // limit scene redraws; eco mode and reduced motion redraw only every 2 s
       const interval = (REDUCED_MOTION || S.cfg.eco) ? ECO_INTERVAL : 1000 / SCENE_FPS;
       if (now - lastScene < interval - 2) return;
       lastScene = now;
-      sceneRenderer(now / 1000, light);
+      scene.frame(now / 1000, light, level, S.playing, now);
       diag.sceneFrame();
     }
     requestAnimationFrame(frame);
